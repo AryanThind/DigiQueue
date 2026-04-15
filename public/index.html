@@ -1,0 +1,2413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#EFF8FF" />
+  <title>DigiQueue — Skip the Line</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    /* ══════════════════════════════════════════
+       CSS VARIABLES & RESET
+    ══════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --sky-50:  #F0F9FF;
+      --sky-100: #E0F2FE;
+      --sky-200: #BAE6FD;
+      --sky-300: #7DD3FC;
+      --sky-400: #38BDF8;
+      --sky-500: #0EA5E9;
+      --sky-600: #0284C7;
+      --sky-700: #0369A1;
+      --sky-800: #075985;
+      --sky-900: #0C4A6E;
+
+      --white:   #FFFFFF;
+      --grey-50: #F8FAFC;
+      --grey-100:#F1F5F9;
+      --grey-200:#E2E8F0;
+      --grey-300:#CBD5E1;
+      --grey-400:#94A3B8;
+      --grey-500:#64748B;
+      --grey-600:#475569;
+      --grey-700:#334155;
+      --grey-800:#1E293B;
+      --grey-900:#0F172A;
+
+      --success: #10B981;
+      --warning: #F59E0B;
+      --danger:  #EF4444;
+
+      --font-display: 'Sora', sans-serif;
+      --font-body:    'Plus Jakarta Sans', sans-serif;
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 28px;
+      --radius-full: 9999px;
+
+      --shadow-sm: 0 1px 3px rgba(14,165,233,0.08), 0 1px 2px rgba(14,165,233,0.04);
+      --shadow-md: 0 4px 16px rgba(14,165,233,0.12), 0 2px 4px rgba(14,165,233,0.06);
+      --shadow-lg: 0 10px 40px rgba(14,165,233,0.16), 0 4px 12px rgba(14,165,233,0.08);
+      --shadow-glow: 0 0 40px rgba(14,165,233,0.25);
+
+      --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-bounce: 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: var(--font-body);
+      background: var(--sky-50);
+      color: var(--grey-800);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* ══════════════════════════════════════════
+       APP SHELL
+    ══════════════════════════════════════════ */
+    #app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Screen system */
+    .screen {
+      display: none;
+      flex-direction: column;
+      min-height: 100vh;
+      animation: fadeSlideIn 0.35s ease forwards;
+    }
+    .screen.active { display: flex; }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ══════════════════════════════════════════
+       TOP NAV
+    ══════════════════════════════════════════ */
+    .top-nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--sky-100);
+      padding: 0 20px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .nav-logo-icon {
+      width: 34px;
+      height: 34px;
+      background: linear-gradient(135deg, var(--sky-500), var(--sky-700));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 16px;
+    }
+
+    .nav-logo-text {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--sky-800);
+      letter-spacing: -0.3px;
+    }
+
+    .nav-logo-text span { color: var(--sky-500); }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-user-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px 6px 8px;
+      background: var(--sky-50);
+      border: 1px solid var(--sky-200);
+      border-radius: var(--radius-full);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--sky-700);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .nav-user-chip:hover {
+      background: var(--sky-100);
+    }
+
+    .user-avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background: linear-gradient(135deg, var(--sky-400), var(--sky-600));
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* ══════════════════════════════════════════
+       BOTTOM NAV (mobile)
+    ══════════════════════════════════════════ */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--sky-100);
+      padding: 8px 20px;
+      padding-bottom: calc(8px + env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: space-around;
+    }
+
+    .bottom-nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 16px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: var(--transition);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--grey-400);
+      border: none;
+      background: none;
+    }
+
+    .bottom-nav-item.active {
+      color: var(--sky-600);
+      background: var(--sky-50);
+    }
+
+    .bottom-nav-item svg {
+      width: 22px;
+      height: 22px;
+      stroke-width: 2;
+    }
+
+    /* ══════════════════════════════════════════
+       SCROLLABLE CONTENT
+    ══════════════════════════════════════════ */
+    .scroll-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 20px 100px;
+    }
+
+    /* ══════════════════════════════════════════
+       LANDING / HERO
+    ══════════════════════════════════════════ */
+    .hero {
+      padding: 60px 20px 40px;
+      text-align: center;
+      background: linear-gradient(180deg, var(--sky-50) 0%, var(--white) 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: -60px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 400px;
+      height: 400px;
+      background: radial-gradient(circle, rgba(14,165,233,0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      background: var(--sky-100);
+      color: var(--sky-700);
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 7vw, 52px);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -1px;
+      color: var(--grey-900);
+      margin-bottom: 16px;
+    }
+
+    .hero h1 em {
+      font-style: normal;
+      color: var(--sky-500);
+    }
+
+    .hero p {
+      font-size: 16px;
+      color: var(--grey-500);
+      max-width: 400px;
+      margin: 0 auto 32px;
+      line-height: 1.6;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* ══════════════════════════════════════════
+       BUTTONS
+    ══════════════════════════════════════════ */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: var(--radius-full);
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition);
+      border: none;
+      outline: none;
+      text-decoration: none;
+      white-space: nowrap;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--sky-500), var(--sky-600));
+      color: white;
+      box-shadow: 0 4px 20px rgba(14,165,233,0.35);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, var(--sky-400), var(--sky-500));
+      box-shadow: 0 6px 28px rgba(14,165,233,0.45);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: white;
+      color: var(--sky-600);
+      border: 1.5px solid var(--sky-200);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-secondary:hover {
+      background: var(--sky-50);
+      border-color: var(--sky-300);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--grey-500);
+      padding: 10px 16px;
+    }
+
+    .btn-ghost:hover { background: var(--grey-100); color: var(--grey-700); }
+
+    .btn-danger {
+      background: rgba(239,68,68,0.1);
+      color: var(--danger);
+      border: 1.5px solid rgba(239,68,68,0.2);
+    }
+
+    .btn-danger:hover { background: rgba(239,68,68,0.15); }
+
+    .btn-success {
+      background: var(--success);
+      color: white;
+      box-shadow: 0 4px 16px rgba(16,185,129,0.3);
+    }
+
+    .btn-sm {
+      padding: 8px 16px;
+      font-size: 13px;
+    }
+
+    .btn-lg {
+      padding: 16px 32px;
+      font-size: 16px;
+    }
+
+    .btn-full { width: 100%; }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    /* ══════════════════════════════════════════
+       CARDS
+    ══════════════════════════════════════════ */
+    .card {
+      background: white;
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--sky-100);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      transition: var(--transition);
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+
+    .card-body { padding: 20px; }
+
+    .venue-card {
+      cursor: pointer;
+      position: relative;
+    }
+
+    .venue-card-header {
+      padding: 20px 20px 16px;
+      background: linear-gradient(135deg, var(--sky-500), var(--sky-700));
+      position: relative;
+      overflow: hidden;
+    }
+
+    .venue-card-header::after {
+      content: '';
+      position: absolute;
+      right: -20px;
+      top: -20px;
+      width: 100px;
+      height: 100px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 50%;
+    }
+
+    .venue-type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      background: rgba(255,255,255,0.2);
+      border-radius: var(--radius-full);
+      font-size: 11px;
+      font-weight: 700;
+      color: white;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+    }
+
+    .venue-name {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 700;
+      color: white;
+      margin-bottom: 4px;
+    }
+
+    .venue-address {
+      font-size: 13px;
+      color: rgba(255,255,255,0.75);
+    }
+
+    .venue-status-dot {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--grey-300);
+    }
+
+    .venue-status-dot.open {
+      background: #4ADE80;
+      box-shadow: 0 0 8px rgba(74,222,128,0.6);
+      animation: pulse-green 2s infinite;
+    }
+
+    @keyframes pulse-green {
+      0%, 100% { box-shadow: 0 0 6px rgba(74,222,128,0.5); }
+      50% { box-shadow: 0 0 14px rgba(74,222,128,0.8); }
+    }
+
+    .venue-stats {
+      padding: 14px 20px;
+      display: flex;
+      gap: 0;
+    }
+
+    .venue-stat {
+      flex: 1;
+      text-align: center;
+    }
+
+    .venue-stat:not(:last-child) {
+      border-right: 1px solid var(--sky-100);
+    }
+
+    .venue-stat-value {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--sky-600);
+    }
+
+    .venue-stat-label {
+      font-size: 11px;
+      color: var(--grey-400);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-top: 2px;
+    }
+
+    .venue-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--sky-100);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .venue-desc {
+      font-size: 13px;
+      color: var(--grey-500);
+      line-height: 1.5;
+    }
+
+    /* ══════════════════════════════════════════
+       QUEUE POSITION CARD
+    ══════════════════════════════════════════ */
+    .position-card {
+      background: linear-gradient(135deg, var(--sky-500), var(--sky-700));
+      border-radius: var(--radius-xl);
+      padding: 28px;
+      color: white;
+      position: relative;
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .position-card::before {
+      content: '';
+      position: absolute;
+      bottom: -40px;
+      right: -40px;
+      width: 180px;
+      height: 180px;
+      background: rgba(255,255,255,0.07);
+      border-radius: 50%;
+    }
+
+    .position-card::after {
+      content: '';
+      position: absolute;
+      top: -20px;
+      left: 60%;
+      width: 100px;
+      height: 100px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 50%;
+    }
+
+    .position-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      opacity: 0.75;
+      margin-bottom: 6px;
+    }
+
+    .position-number {
+      font-family: var(--font-display);
+      font-size: 72px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -2px;
+    }
+
+    .position-venue {
+      font-size: 15px;
+      font-weight: 600;
+      opacity: 0.9;
+      margin-top: 8px;
+    }
+
+    .position-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 14px;
+      padding: 6px 14px;
+      background: rgba(255,255,255,0.18);
+      border-radius: var(--radius-full);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .position-card.called {
+      background: linear-gradient(135deg, #F59E0B, #D97706);
+      animation: pulse-card 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse-card {
+      0%, 100% { box-shadow: 0 10px 40px rgba(245,158,11,0.4); }
+      50% { box-shadow: 0 10px 60px rgba(245,158,11,0.7); }
+    }
+
+    /* ══════════════════════════════════════════
+       FORMS
+    ══════════════════════════════════════════ */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--grey-600);
+      margin-bottom: 6px;
+      letter-spacing: 0.2px;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--grey-50);
+      border: 1.5px solid var(--grey-200);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: 15px;
+      color: var(--grey-800);
+      transition: var(--transition);
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    .form-input:focus {
+      border-color: var(--sky-400);
+      background: white;
+      box-shadow: 0 0 0 3px rgba(14,165,233,0.1);
+    }
+
+    .form-input::placeholder { color: var(--grey-300); }
+
+    select.form-input { cursor: pointer; }
+
+    /* ══════════════════════════════════════════
+       SECTION HEADERS
+    ══════════════════════════════════════════ */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--grey-800);
+      letter-spacing: -0.3px;
+    }
+
+    .section-sub {
+      font-size: 13px;
+      color: var(--grey-400);
+      margin-top: 2px;
+    }
+
+    /* ══════════════════════════════════════════
+       QUEUE LIST (business view)
+    ══════════════════════════════════════════ */
+    .queue-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .queue-item {
+      background: white;
+      border: 1px solid var(--sky-100);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: var(--transition);
+    }
+
+    .queue-item:hover { box-shadow: var(--shadow-sm); }
+
+    .queue-item.called {
+      border-color: var(--warning);
+      background: rgba(245,158,11,0.04);
+    }
+
+    .queue-item.arrived {
+      border-color: var(--success);
+      background: rgba(16,185,129,0.04);
+      opacity: 0.6;
+    }
+
+    .queue-pos {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--sky-100);
+      color: var(--sky-700);
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .queue-pos.called { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .queue-pos.arrived { background: rgba(16,185,129,0.15); color: var(--success); }
+
+    .queue-info { flex: 1; min-width: 0; }
+
+    .queue-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--grey-800);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-meta {
+      font-size: 12px;
+      color: var(--grey-400);
+      margin-top: 2px;
+    }
+
+    .queue-badge {
+      padding: 3px 10px;
+      border-radius: var(--radius-full);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .badge-waiting { background: var(--sky-100); color: var(--sky-700); }
+    .badge-called  { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .badge-arrived { background: rgba(16,185,129,0.15); color: var(--success); }
+    .badge-group   { background: var(--grey-100); color: var(--grey-600); }
+
+    /* ══════════════════════════════════════════
+       NOTIFICATIONS / TOASTS
+    ══════════════════════════════════════════ */
+    #toast-container {
+      position: fixed;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: calc(100% - 32px);
+      max-width: 420px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: white;
+      border-radius: var(--radius-lg);
+      padding: 14px 18px;
+      box-shadow: var(--shadow-lg);
+      border-left: 4px solid var(--sky-500);
+      pointer-events: all;
+      animation: toastIn 0.35s var(--transition-bounce) forwards;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .toast.success { border-color: var(--success); }
+    .toast.warning { border-color: var(--warning); }
+    .toast.danger  { border-color: var(--danger); }
+
+    .toast-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+    .toast-body { flex: 1; }
+    .toast-title { font-size: 14px; font-weight: 700; color: var(--grey-800); }
+    .toast-msg   { font-size: 13px; color: var(--grey-500); margin-top: 2px; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-10px) scale(0.95); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ══════════════════════════════════════════
+       MODALS
+    ══════════════════════════════════════════ */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: rgba(15,23,42,0.5);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      align-items: flex-end;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+      animation: overlayIn 0.2s ease forwards;
+    }
+
+    @keyframes overlayIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .modal {
+      background: white;
+      border-radius: var(--radius-xl) var(--radius-xl) var(--radius-lg) var(--radius-lg);
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: modalSlideUp 0.35s var(--transition-bounce) forwards;
+    }
+
+    @keyframes modalSlideUp {
+      from { transform: translateY(40px); opacity: 0; }
+      to   { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      padding: 20px 20px 16px;
+      border-bottom: 1px solid var(--sky-100);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--grey-800);
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--grey-100);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: var(--grey-500);
+      transition: var(--transition);
+    }
+
+    .modal-close:hover { background: var(--grey-200); }
+
+    .modal-body { padding: 20px; }
+    .modal-footer {
+      padding: 16px 20px;
+      border-top: 1px solid var(--sky-100);
+      display: flex;
+      gap: 10px;
+    }
+
+    /* ══════════════════════════════════════════
+       MISC UTILITY COMPONENTS
+    ══════════════════════════════════════════ */
+    .divider {
+      height: 1px;
+      background: var(--sky-100);
+      margin: 20px 0;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--grey-400);
+    }
+
+    .empty-state-icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-state-title { font-size: 16px; font-weight: 700; color: var(--grey-600); margin-bottom: 6px; }
+    .empty-state-sub { font-size: 14px; }
+
+    .loading-spinner {
+      width: 24px;
+      height: 24px;
+      border: 2.5px solid var(--sky-200);
+      border-top-color: var(--sky-500);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--sky-100);
+      font-size: 14px;
+    }
+
+    .info-row:last-child { border-bottom: none; }
+    .info-row-label { color: var(--grey-500); font-weight: 500; }
+    .info-row-value { font-weight: 700; color: var(--grey-800); }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .tag-sky { background: var(--sky-100); color: var(--sky-700); }
+
+    /* Member row in group check-in */
+    .member-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+    }
+
+    .member-row .form-input { flex: 1; }
+
+    .remove-member-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: rgba(239,68,68,0.08);
+      color: var(--danger);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 16px;
+      transition: var(--transition);
+    }
+
+    .remove-member-btn:hover { background: rgba(239,68,68,0.15); }
+
+    /* ══════════════════════════════════════════
+       DASHBOARD STATS ROW
+    ══════════════════════════════════════════ */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: white;
+      border: 1px solid var(--sky-100);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-card-value {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--sky-600);
+    }
+
+    .stat-card-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--grey-400);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 4px;
+    }
+
+    /* ══════════════════════════════════════════
+       TABS
+    ══════════════════════════════════════════ */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--grey-100);
+      border-radius: var(--radius-full);
+      padding: 4px;
+      margin-bottom: 20px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 8px;
+      border-radius: var(--radius-full);
+      border: none;
+      background: transparent;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--grey-400);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .tab-btn.active {
+      background: white;
+      color: var(--sky-600);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* ══════════════════════════════════════════
+       STEP INDICATOR
+    ══════════════════════════════════════════ */
+    .steps-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-bottom: 24px;
+    }
+
+    .step-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--grey-200);
+      color: var(--grey-400);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: var(--transition);
+    }
+
+    .step-dot.active { background: var(--sky-500); color: white; }
+    .step-dot.done   { background: var(--success); color: white; }
+
+    .step-line {
+      flex: 1;
+      height: 2px;
+      background: var(--grey-200);
+    }
+
+    .step-line.done { background: var(--success); }
+
+    /* ══════════════════════════════════════════
+       PUSHBACK METER
+    ══════════════════════════════════════════ */
+    .pushback-meter {
+      margin-top: 10px;
+    }
+
+    .pushback-meter-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--grey-500);
+      margin-bottom: 6px;
+    }
+
+    .pushback-bar {
+      height: 6px;
+      background: var(--grey-200);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .pushback-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--sky-400), var(--sky-600));
+      border-radius: 3px;
+      transition: width 0.4s ease;
+    }
+
+    .pushback-fill.warning-fill { background: linear-gradient(90deg, var(--warning), #D97706); }
+    .pushback-fill.danger-fill  { background: linear-gradient(90deg, var(--danger), #DC2626); }
+
+    /* ══════════════════════════════════════════
+       RESPONSIVE
+    ══════════════════════════════════════════ */
+    @media (min-width: 768px) {
+      .scroll-content { padding: 28px 40px 60px; max-width: 760px; margin: 0 auto; }
+      .bottom-nav { display: none; }
+      .desktop-nav-links {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .hero { padding: 80px 40px 60px; }
+    }
+
+    @media (max-width: 767px) {
+      .desktop-nav-links { display: none; }
+    }
+
+    .desktop-nav-links {
+      display: flex;
+      gap: 4px;
+    }
+
+    .nav-link {
+      padding: 7px 14px;
+      border-radius: var(--radius-full);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--grey-500);
+      cursor: pointer;
+      transition: var(--transition);
+      border: none;
+      background: none;
+    }
+
+    .nav-link:hover { background: var(--sky-50); color: var(--sky-600); }
+    .nav-link.active { background: var(--sky-100); color: var(--sky-700); }
+
+    /* Venue type icons */
+    .type-icon { font-size: 20px; }
+
+    /* Open status text */
+    .open-label  { color: var(--success); font-weight: 700; font-size: 12px; }
+    .closed-label { color: var(--grey-400); font-weight: 700; font-size: 12px; }
+
+    /* Live indicator */
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      animation: pulse-green 2s infinite;
+      display: inline-block;
+    }
+
+    /* ══════════════════════════════════════════
+       NOTIFICATION BELL
+    ══════════════════════════════════════════ */
+    .notif-btn {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--sky-50);
+      border: 1px solid var(--sky-100);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      transition: var(--transition);
+    }
+
+    .notif-btn:hover { background: var(--sky-100); }
+
+    .notif-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 16px;
+      height: 16px;
+      background: var(--danger);
+      color: white;
+      border-radius: 50%;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid white;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════
+     APP ROOT
+════════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- TOP NAV -->
+  <nav class="top-nav" id="main-nav">
+    <div class="nav-logo" onclick="navigateTo('home')">
+      <div class="nav-logo-icon">⚡</div>
+      <div class="nav-logo-text">Digi<span>Queue</span></div>
+    </div>
+    <div class="desktop-nav-links" id="desktop-nav-links">
+      <button class="nav-link" onclick="navigateTo('venues')">Venues</button>
+      <button class="nav-link" onclick="navigateTo('my-queue')">My Queue</button>
+      <button class="nav-link" onclick="navigateTo('business')">Business</button>
+    </div>
+    <div class="nav-right">
+      <div class="notif-btn" id="notif-btn" onclick="showNotifs()" style="display:none">
+        🔔
+        <span class="notif-badge" id="notif-badge" style="display:none">0</span>
+      </div>
+      <div class="nav-user-chip" id="nav-user-chip" onclick="navigateTo('profile')" style="display:none">
+        <div class="user-avatar" id="nav-avatar">?</div>
+        <span id="nav-username">...</span>
+      </div>
+      <button class="btn btn-primary btn-sm" id="nav-login-btn" onclick="openLoginModal()">Sign In</button>
+    </div>
+  </nav>
+
+  <!-- ════════ SCREEN: HOME ════════ -->
+  <div class="screen active" id="screen-home">
+    <div class="hero">
+      <div class="hero-badge">✨ Skip the wait</div>
+      <h1>Your spot in line,<br /><em>secured digitally.</em></h1>
+      <p>DigiQueue lets you hold your place at bars, restaurants & events — no standing in line, no line-cutters.</p>
+      <div class="hero-actions">
+        <button class="btn btn-primary btn-lg" onclick="openLoginModal()">Get Started</button>
+        <button class="btn btn-secondary btn-lg" onclick="navigateTo('venues')">Browse Venues</button>
+      </div>
+    </div>
+    <div class="scroll-content" style="padding-top: 0">
+      <!-- How it works -->
+      <div style="margin-bottom: 32px">
+        <div class="section-header">
+          <div>
+            <div class="section-title">How it works</div>
+            <div class="section-sub">Three simple steps</div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <div class="card">
+            <div class="card-body" style="display:flex; gap: 16px; align-items: flex-start">
+              <div style="width:40px;height:40px;background:var(--sky-100);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">📱</div>
+              <div>
+                <div style="font-weight:700;font-size:15px;margin-bottom:4px">Check in on your phone</div>
+                <div style="font-size:13px;color:var(--grey-500)">Open the app and join the queue for your venue before or at opening time. Your timestamp locks in your position.</div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-body" style="display:flex; gap: 16px; align-items: flex-start">
+              <div style="width:40px;height:40px;background:var(--sky-100);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">☕</div>
+              <div>
+                <div style="font-weight:700;font-size:15px;margin-bottom:4px">Go about your day</div>
+                <div style="font-size:13px;color:var(--grey-500)">Watch your position move up in real-time. You'll get a notification when it's almost your turn.</div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-body" style="display:flex; gap: 16px; align-items: flex-start">
+              <div style="width:40px;height:40px;background:var(--sky-100);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">🚪</div>
+              <div>
+                <div style="font-weight:700;font-size:15px;margin-bottom:4px">Walk right in</div>
+                <div style="font-size:13px;color:var(--grey-500)">When called, arrive at the venue within your window and walk straight in. No waiting, no cutting.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Featured venues preview -->
+      <div class="section-header">
+        <div>
+          <div class="section-title">Featured Venues</div>
+          <div class="section-sub">Partner locations using DigiQueue</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="navigateTo('venues')">See all →</button>
+      </div>
+      <div id="home-venues-preview"></div>
+    </div>
+  </div>
+
+  <!-- ════════ SCREEN: VENUES ════════ -->
+  <div class="screen" id="screen-venues">
+    <div class="scroll-content">
+      <div class="section-header" style="margin-bottom: 20px">
+        <div>
+          <div class="section-title">Venues</div>
+          <div class="section-sub">Join the digital queue before you arrive</div>
+        </div>
+      </div>
+      <div style="margin-bottom: 16px">
+        <input type="text" class="form-input" placeholder="🔍  Search venues..." id="venue-search" oninput="filterVenues()" />
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px" id="venue-filters">
+        <button class="btn btn-sm btn-primary" onclick="setFilter('all', this)">All</button>
+        <button class="btn btn-sm btn-secondary" onclick="setFilter('bar', this)">🍸 Bars</button>
+        <button class="btn btn-sm btn-secondary" onclick="setFilter('restaurant', this)">🍽 Restaurants</button>
+        <button class="btn btn-sm btn-secondary" onclick="setFilter('event', this)">🎉 Events</button>
+      </div>
+      <div id="venues-list">
+        <div class="loading-spinner" style="margin-top: 40px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ SCREEN: VENUE DETAIL ════════ -->
+  <div class="screen" id="screen-venue-detail">
+    <div class="scroll-content">
+      <button class="btn btn-ghost btn-sm" onclick="navigateTo('venues')" style="margin-bottom: 16px">← Back</button>
+      <div id="venue-detail-content"></div>
+    </div>
+  </div>
+
+  <!-- ════════ SCREEN: MY QUEUE ════════ -->
+  <div class="screen" id="screen-my-queue">
+    <div class="scroll-content">
+      <div class="section-header">
+        <div>
+          <div class="section-title">My Queue</div>
+          <div class="section-sub">Your active spots</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="navigateTo('venues')">+ Join</button>
+      </div>
+      <div id="my-queue-list">
+        <div class="empty-state">
+          <div class="empty-state-icon">🎫</div>
+          <div class="empty-state-title">No active queues</div>
+          <div class="empty-state-sub">Browse venues and check in to get started</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ SCREEN: BUSINESS DASHBOARD ════════ -->
+  <div class="screen" id="screen-business">
+    <div class="scroll-content">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Business Dashboard</div>
+          <div class="section-sub">Manage your venue queues</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openCreateVenueModal()">+ Venue</button>
+      </div>
+
+      <!-- Login prompt if not logged in as business -->
+      <div id="biz-login-prompt" style="display:none">
+        <div class="card">
+          <div class="card-body" style="text-align:center;padding:32px">
+            <div style="font-size:40px;margin-bottom:12px">🏢</div>
+            <div style="font-size:16px;font-weight:700;margin-bottom:8px">Business Access</div>
+            <div style="font-size:14px;color:var(--grey-500);margin-bottom:20px">Sign in as a business to manage your venues and queues.</div>
+            <button class="btn btn-primary" onclick="openLoginModal('business')">Sign in as Business</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="biz-dashboard-content">
+        <div id="biz-venue-selector" style="margin-bottom: 20px"></div>
+        <div id="biz-queue-panel"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ SCREEN: PROFILE ════════ -->
+  <div class="screen" id="screen-profile">
+    <div class="scroll-content">
+      <div class="section-header">
+        <div class="section-title">Profile</div>
+      </div>
+      <div id="profile-content"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav" id="bottom-nav">
+    <button class="bottom-nav-item active" id="bn-home" onclick="navigateTo('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Home
+    </button>
+    <button class="bottom-nav-item" id="bn-venues" onclick="navigateTo('venues')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      Venues
+    </button>
+    <button class="bottom-nav-item" id="bn-my-queue" onclick="navigateTo('my-queue')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      My Queue
+    </button>
+    <button class="bottom-nav-item" id="bn-business" onclick="navigateTo('business')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+      Business
+    </button>
+  </nav>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     MODALS
+════════════════════════════════════════════════ -->
+
+<!-- Login / Register Modal -->
+<div class="modal-overlay" id="login-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Welcome to DigiQueue</div>
+      <button class="modal-close" onclick="closeModal('login-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabs" id="auth-tabs">
+        <button class="tab-btn active" onclick="switchAuthTab('signin')">Sign In</button>
+        <button class="tab-btn" onclick="switchAuthTab('signup')">Create Account</button>
+      </div>
+      <div id="auth-signin">
+        <p style="font-size:14px;color:var(--grey-500);margin-bottom:16px">Enter your email to sign in or create an account automatically.</p>
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" class="form-input" id="signin-name" placeholder="Your full name" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-input" id="signin-email" placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Account Type</label>
+          <select class="form-input" id="signin-role">
+            <option value="user">Customer — I want to skip lines</option>
+            <option value="business">Business — I manage a venue</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('login-modal')">Cancel</button>
+      <button class="btn btn-primary" style="flex:2" onclick="handleLogin()">Continue →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Solo Check-In Modal -->
+<div class="modal-overlay" id="checkin-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Join Queue</div>
+      <button class="modal-close" onclick="closeModal('checkin-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-solo" onclick="switchCheckinTab('solo')">Solo</button>
+        <button class="tab-btn" id="tab-group" onclick="switchCheckinTab('group')">Group</button>
+      </div>
+      <div id="checkin-solo-form">
+        <div style="background:var(--sky-50);border-radius:var(--radius-lg);padding:16px;margin-bottom:16px">
+          <div style="font-size:13px;font-weight:700;color:var(--sky-700);margin-bottom:4px">Solo Check-In</div>
+          <div style="font-size:13px;color:var(--grey-500)">Your position is locked to the time you check in. If you miss your slot you have <strong>10 pushbacks</strong> before removal.</div>
+        </div>
+        <div id="checkin-venue-info"></div>
+      </div>
+      <div id="checkin-group-form" style="display:none">
+        <div style="background:var(--sky-50);border-radius:var(--radius-lg);padding:16px;margin-bottom:16px">
+          <div style="font-size:13px;font-weight:700;color:var(--sky-700);margin-bottom:4px">Group Check-In</div>
+          <div style="font-size:13px;color:var(--grey-500)">Only members <strong>physically present</strong> at arrival time will be admitted. Absent members are removed. Groups have <strong>5 pushbacks</strong> before removal.</div>
+        </div>
+        <div id="group-members-list"></div>
+        <button class="btn btn-secondary btn-sm" onclick="addGroupMember()" style="width:100%;margin-top:8px">+ Add Member</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('checkin-modal')">Cancel</button>
+      <button class="btn btn-primary" style="flex:2" onclick="submitCheckin()">⚡ Secure My Spot</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create Venue Modal -->
+<div class="modal-overlay" id="create-venue-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add New Venue</div>
+      <button class="modal-close" onclick="closeModal('create-venue-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Venue Name</label>
+        <input type="text" class="form-input" id="cv-name" placeholder="e.g. The Blue Fin Bar" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type</label>
+        <select class="form-input" id="cv-type">
+          <option value="bar">🍸 Bar</option>
+          <option value="restaurant">🍽 Restaurant</option>
+          <option value="event">🎉 Event / Club</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <input type="text" class="form-input" id="cv-address" placeholder="123 Main St, City, State" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <input type="text" class="form-input" id="cv-desc" placeholder="Short description..." />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Capacity</label>
+          <input type="number" class="form-input" id="cv-capacity" value="100" min="1" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Arrival Window (min)</label>
+          <input type="number" class="form-input" id="cv-window" value="10" min="2" max="30" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('create-venue-modal')">Cancel</button>
+      <button class="btn btn-primary" style="flex:2" onclick="createVenue()">Create Venue</button>
+    </div>
+  </div>
+</div>
+
+<!-- Notifications Panel -->
+<div class="modal-overlay" id="notif-panel">
+  <div class="modal" style="border-radius:var(--radius-xl)">
+    <div class="modal-header">
+      <div class="modal-title">🔔 Notifications</div>
+      <button class="modal-close" onclick="closeModal('notif-panel')">✕</button>
+    </div>
+    <div class="modal-body" id="notif-list">
+      <div class="empty-state">
+        <div class="empty-state-icon">🔔</div>
+        <div class="empty-state-title">No notifications yet</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<!-- ════════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════ -->
+<script>
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+const state = {
+  user: null,           // logged in user
+  venues: [],           // all venues from API
+  venueFilter: 'all',
+  activeVenueId: null,  // venue detail view
+  checkinVenueId: null, // venue being checked into
+  checkinMode: 'solo',
+  groupMembers: [],     // extra group members
+  myQueueEntries: [],   // current user's entries
+  notifications: [],
+  socket: null,
+  bizSelectedVenueId: null,
+};
+
+/* ═══════════════════════════════════════════════
+   API HELPERS
+═══════════════════════════════════════════════ */
+const API = '/api';
+
+async function apiFetch(path, options = {}) {
+  try {
+    const res = await fetch(API + path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Server error');
+    return data;
+  } catch (err) {
+    showToast('Error', err.message, 'danger');
+    throw err;
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   SOCKET.IO
+═══════════════════════════════════════════════ */
+function initSocket() {
+  state.socket = io();
+
+  state.socket.on('connect', () => {
+    if (state.user) {
+      state.socket.emit('identify', { userId: state.user.id });
+    }
+    // rejoin watched venues
+    if (state.activeVenueId) {
+      state.socket.emit('join_venue', { venueId: state.activeVenueId });
+    }
+    if (state.bizSelectedVenueId) {
+      state.socket.emit('join_venue', { venueId: state.bizSelectedVenueId });
+    }
+  });
+
+  state.socket.on('venue_update', (venue) => {
+    // Update local cache
+    const idx = state.venues.findIndex(v => v.id === venue.id);
+    if (idx >= 0) state.venues[idx] = venue;
+    else state.venues.push(venue);
+
+    // Re-render if on relevant screen
+    const active = document.querySelector('.screen.active');
+    if (active && active.id === 'screen-venue-detail' && state.activeVenueId === venue.id) {
+      renderVenueDetail(venue);
+    }
+    if (active && active.id === 'screen-business' && state.bizSelectedVenueId === venue.id) {
+      renderBizQueuePanel(venue);
+    }
+    if (active && active.id === 'screen-my-queue') {
+      loadMyQueue();
+    }
+
+    // Update home preview
+    renderHomeVenuesPreview();
+  });
+
+  state.socket.on('your_turn', (data) => {
+    addNotification('⚡ Your Turn!', data.message, 'warning');
+    showToast('⚡ Your Turn!', data.message, 'warning');
+    loadMyQueue();
+  });
+
+  state.socket.on('pushed_back', (data) => {
+    addNotification('⏸ Pushed Back', data.message, 'info');
+    showToast('⏸ Pushed Back', data.message, 'warning');
+    loadMyQueue();
+  });
+
+  state.socket.on('removed_from_queue', (data) => {
+    addNotification('❌ Removed', data.reason, 'danger');
+    showToast('Removed from Queue', data.reason, 'danger');
+    loadMyQueue();
+  });
+
+  state.socket.on('group_member_removed', (data) => {
+    addNotification('👥 Group Update', data.reason, 'danger');
+    showToast('Group Update', data.reason, 'danger');
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════════ */
+function navigateTo(screenId, data = null) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.bottom-nav-item, .nav-link').forEach(b => b.classList.remove('active'));
+
+  const screen = document.getElementById(`screen-${screenId}`);
+  if (screen) {
+    screen.classList.add('active');
+    screen.scrollTop = 0;
+  }
+
+  // Bottom nav highlight
+  const bn = document.getElementById(`bn-${screenId}`);
+  if (bn) bn.classList.add('active');
+
+  // Desktop nav highlight
+  document.querySelectorAll('.desktop-nav-links .nav-link').forEach(b => {
+    if (b.getAttribute('onclick')?.includes(`'${screenId}'`)) b.classList.add('active');
+  });
+
+  // Screen-specific loads
+  if (screenId === 'venues') loadVenues();
+  if (screenId === 'my-queue') loadMyQueue();
+  if (screenId === 'business') renderBizDashboard();
+  if (screenId === 'venue-detail' && data) {
+    state.activeVenueId = data.venueId;
+    loadVenueDetail(data.venueId);
+    if (state.socket) state.socket.emit('join_venue', { venueId: data.venueId });
+  }
+  if (screenId === 'profile') renderProfile();
+}
+
+/* ═══════════════════════════════════════════════
+   AUTH
+═══════════════════════════════════════════════ */
+function openLoginModal(defaultRole = 'user') {
+  document.getElementById('signin-role').value = defaultRole;
+  openModal('login-modal');
+}
+
+function switchAuthTab(tab) {
+  document.querySelectorAll('#auth-tabs .tab-btn').forEach((b,i) => b.classList.toggle('active', (tab==='signin' && i===0)||(tab==='signup'&&i===1)));
+}
+
+async function handleLogin() {
+  const name = document.getElementById('signin-name').value.trim();
+  const email = document.getElementById('signin-email').value.trim();
+  const role = document.getElementById('signin-role').value;
+
+  if (!name || !email) { showToast('Missing Info', 'Please fill in your name and email.', 'danger'); return; }
+
+  try {
+    const user = await apiFetch('/users/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, role })
+    });
+    state.user = user;
+    closeModal('login-modal');
+    updateNavUser();
+    if (state.socket) state.socket.emit('identify', { userId: user.id });
+    showToast('Welcome!', `Signed in as ${user.name}`, 'success');
+
+    if (role === 'business') {
+      navigateTo('business');
+    } else {
+      loadMyQueue();
+    }
+  } catch {}
+}
+
+function updateNavUser() {
+  if (!state.user) return;
+  const chip = document.getElementById('nav-user-chip');
+  const loginBtn = document.getElementById('nav-login-btn');
+  const notifBtn = document.getElementById('notif-btn');
+  chip.style.display = 'flex';
+  loginBtn.style.display = 'none';
+  notifBtn.style.display = 'flex';
+  document.getElementById('nav-username').textContent = state.user.name.split(' ')[0];
+  document.getElementById('nav-avatar').textContent = state.user.name.charAt(0).toUpperCase();
+}
+
+function logout() {
+  state.user = null;
+  state.myQueueEntries = [];
+  document.getElementById('nav-user-chip').style.display = 'none';
+  document.getElementById('nav-login-btn').style.display = '';
+  document.getElementById('notif-btn').style.display = 'none';
+  navigateTo('home');
+  showToast('Signed out', 'Come back soon!', 'info');
+}
+
+/* ═══════════════════════════════════════════════
+   VENUES
+═══════════════════════════════════════════════ */
+async function loadVenues() {
+  if (state.venues.length === 0) {
+    document.getElementById('venues-list').innerHTML = '<div class="loading-spinner" style="margin-top:40px"></div>';
+  }
+  const venues = await apiFetch('/venues');
+  state.venues = venues;
+  renderVenueList();
+  renderHomeVenuesPreview();
+}
+
+function renderHomeVenuesPreview() {
+  const container = document.getElementById('home-venues-preview');
+  if (!container) return;
+  const preview = state.venues.slice(0, 2);
+  container.innerHTML = preview.map(v => venueCardHTML(v)).join('');
+}
+
+let venueFilterActive = 'all';
+
+function setFilter(type, btn) {
+  venueFilterActive = type;
+  document.querySelectorAll('#venue-filters .btn').forEach(b => {
+    b.className = 'btn btn-sm btn-secondary';
+  });
+  btn.className = 'btn btn-sm btn-primary';
+  renderVenueList();
+}
+
+function filterVenues() { renderVenueList(); }
+
+function renderVenueList() {
+  const q = (document.getElementById('venue-search')?.value || '').toLowerCase();
+  const list = document.getElementById('venues-list');
+  if (!list) return;
+
+  let filtered = state.venues.filter(v => {
+    const matchType = venueFilterActive === 'all' || v.type === venueFilterActive;
+    const matchQ = !q || v.name.toLowerCase().includes(q) || v.description.toLowerCase().includes(q);
+    return matchType && matchQ;
+  });
+
+  if (!filtered.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div><div class="empty-state-title">No venues found</div></div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(v => venueCardHTML(v)).join('');
+}
+
+function venueTypeIcon(type) {
+  return type === 'bar' ? '🍸' : type === 'restaurant' ? '🍽' : '🎉';
+}
+
+function venueCardHTML(v) {
+  const queueLen = v.queue ? v.queue.filter(e => ['waiting','called'].includes(e.status)).length : 0;
+  return `
+    <div class="card venue-card" onclick="navigateTo('venue-detail', {venueId:'${v.id}'})" style="margin-bottom:14px">
+      <div class="venue-card-header">
+        <div class="venue-status-dot ${v.isOpen ? 'open' : ''}"></div>
+        <div class="venue-type-badge">${venueTypeIcon(v.type)} ${v.type}</div>
+        <div class="venue-name">${v.name}</div>
+        <div class="venue-address">📍 ${v.address || 'Location TBD'}</div>
+      </div>
+      <div class="venue-stats">
+        <div class="venue-stat">
+          <div class="venue-stat-value">${queueLen}</div>
+          <div class="venue-stat-label">In Queue</div>
+        </div>
+        <div class="venue-stat">
+          <div class="venue-stat-value">${v.capacity || '—'}</div>
+          <div class="venue-stat-label">Capacity</div>
+        </div>
+        <div class="venue-stat">
+          <div class="venue-stat-value">${v.windowMinutes || 10}m</div>
+          <div class="venue-stat-label">Window</div>
+        </div>
+      </div>
+      <div class="venue-footer">
+        <span class="venue-desc">${v.description || ''}</span>
+        <span class="${v.isOpen ? 'open-label' : 'closed-label'}">${v.isOpen ? '● Open' : '● Closed'}</span>
+      </div>
+    </div>
+  `;
+}
+
+async function loadVenueDetail(venueId) {
+  const container = document.getElementById('venue-detail-content');
+  container.innerHTML = '<div class="loading-spinner" style="margin-top:60px"></div>';
+  const venue = await apiFetch(`/venues/${venueId}`);
+  const idx = state.venues.findIndex(v => v.id === venueId);
+  if (idx >= 0) state.venues[idx] = venue; else state.venues.push(venue);
+  renderVenueDetail(venue);
+}
+
+function renderVenueDetail(v) {
+  const container = document.getElementById('venue-detail-content');
+  if (!container) return;
+  const queueLen = v.queue ? v.queue.filter(e => ['waiting','called'].includes(e.status)).length : 0;
+  const myEntry = state.user ? v.queue?.find(e =>
+    e.members?.some(m => m.userId === state.user.id) && ['waiting','called'].includes(e.status)
+  ) : null;
+
+  container.innerHTML = `
+    <div class="venue-card-header" style="border-radius:var(--radius-xl);margin-bottom:16px">
+      <div class="venue-status-dot ${v.isOpen ? 'open' : ''}" style="position:relative;top:0;right:0;margin-bottom:10px;display:inline-block"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+        <span class="venue-type-badge">${venueTypeIcon(v.type)} ${v.type}</span>
+        <span style="color:rgba(255,255,255,0.7);font-size:13px">${v.isOpen ? '● Open Now' : '● Closed'}</span>
+      </div>
+      <div class="venue-name" style="font-size:26px">${v.name}</div>
+      <div class="venue-address">📍 ${v.address || 'Location TBD'}</div>
+    </div>
+
+    ${myEntry ? `
+      <div class="position-card ${myEntry.status === 'called' ? 'called' : ''}" style="margin-bottom:20px">
+        <div class="position-label">Your Position</div>
+        <div class="position-number">#${v.queue.indexOf(myEntry)+1 || '?'}</div>
+        <div class="position-venue">${v.name}</div>
+        <div class="position-status">
+          ${myEntry.status === 'called' ? '⚡ It\'s your turn! Head over now!' : '⏳ Waiting in queue'}
+        </div>
+        ${myEntry.pushbacks > 0 ? `
+          <div class="pushback-meter" style="margin-top:14px">
+            <div class="pushback-meter-label">
+              <span>Pushbacks</span>
+              <span>${myEntry.pushbacks}/${myEntry.maxPushbacks}</span>
+            </div>
+            <div class="pushback-bar"><div class="pushback-fill ${myEntry.pushbacks/myEntry.maxPushbacks > 0.7 ? 'danger-fill' : myEntry.pushbacks/myEntry.maxPushbacks > 0.4 ? 'warning-fill' : ''}" style="width:${(myEntry.pushbacks/myEntry.maxPushbacks)*100}%"></div></div>
+          </div>
+        ` : ''}
+        <button class="btn btn-sm" style="margin-top:14px;background:rgba(255,255,255,0.2);color:white;border:1px solid rgba(255,255,255,0.3)" onclick="leaveQueue('${myEntry.id}','${v.id}')">Leave Queue</button>
+      </div>
+    ` : `
+      ${v.isOpen || true ? `
+        <button class="btn btn-primary btn-full btn-lg" style="margin-bottom:16px" onclick="openCheckinModal('${v.id}')">
+          ⚡ Join Queue${queueLen > 0 ? ` — ${queueLen} ahead` : ' — Be first!'}
+        </button>
+      ` : ''}
+    `}
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-card-value">${queueLen}</div>
+        <div class="stat-card-label">In Queue</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-value">${v.capacity}</div>
+        <div class="stat-card-label">Capacity</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-value">${v.windowMinutes}m</div>
+        <div class="stat-card-label">Window</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-body">
+        <div style="font-weight:700;font-size:15px;margin-bottom:8px">About</div>
+        <div style="font-size:14px;color:var(--grey-500)">${v.description || 'No description available.'}</div>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <div>
+        <div class="section-title">Live Queue</div>
+        <div class="section-sub" id="live-queue-sub">${queueLen} waiting</div>
+      </div>
+      <span class="tag tag-sky"><span class="live-dot"></span> Live</span>
+    </div>
+    <div id="venue-detail-queue">
+      ${renderQueueList(v.queue || [])}
+    </div>
+  `;
+}
+
+function renderQueueList(queue) {
+  const active = queue.filter(e => ['waiting','called'].includes(e.status));
+  if (!active.length) return '<div class="empty-state" style="padding:32px"><div class="empty-state-icon">🎉</div><div class="empty-state-title">Queue is empty</div><div class="empty-state-sub">Be the first to check in!</div></div>';
+  return '<div class="queue-list">' + active.map((e, idx) => `
+    <div class="queue-item ${e.status}">
+      <div class="queue-pos ${e.status}">${idx + 1}</div>
+      <div class="queue-info">
+        <div class="queue-name">${e.type === 'group' ? '👥 ' : ''}${e.members?.[0]?.name || 'Guest'}</div>
+        <div class="queue-meta">${e.type === 'group' ? `Group of ${e.members?.length}` : 'Solo'} · Checked in ${formatTime(e.checkInTime)}</div>
+      </div>
+      <div>
+        <span class="queue-badge badge-${e.status}">${e.status}</span>
+      </div>
+    </div>
+  `).join('') + '</div>';
+}
+
+/* ═══════════════════════════════════════════════
+   CHECK-IN
+═══════════════════════════════════════════════ */
+function openCheckinModal(venueId) {
+  if (!state.user) { openLoginModal(); return; }
+  state.checkinVenueId = venueId;
+  const venue = state.venues.find(v => v.id === venueId);
+
+  document.getElementById('checkin-venue-info').innerHTML = venue ? `
+    <div class="info-row"><span class="info-row-label">Venue</span><span class="info-row-value">${venue.name}</span></div>
+    <div class="info-row"><span class="info-row-label">Arrival window</span><span class="info-row-value">${venue.windowMinutes} minutes</span></div>
+    <div class="info-row"><span class="info-row-label">Current queue</span><span class="info-row-value">${venue.queue?.filter(e=>['waiting','called'].includes(e.status)).length || 0} people</span></div>
+  ` : '';
+
+  // Reset group members
+  state.groupMembers = [];
+  renderGroupMembersList();
+  switchCheckinTab('solo');
+  openModal('checkin-modal');
+}
+
+function switchCheckinTab(mode) {
+  state.checkinMode = mode;
+  document.getElementById('tab-solo').classList.toggle('active', mode === 'solo');
+  document.getElementById('tab-group').classList.toggle('active', mode === 'group');
+  document.getElementById('checkin-solo-form').style.display = mode === 'solo' ? '' : 'none';
+  document.getElementById('checkin-group-form').style.display = mode === 'group' ? '' : 'none';
+}
+
+function addGroupMember() {
+  state.groupMembers.push({ name: '', email: '' });
+  renderGroupMembersList();
+}
+
+function removeGroupMember(idx) {
+  state.groupMembers.splice(idx, 1);
+  renderGroupMembersList();
+}
+
+function renderGroupMembersList() {
+  const container = document.getElementById('group-members-list');
+  container.innerHTML = `
+    <div style="font-size:13px;font-weight:700;color:var(--grey-600);margin-bottom:8px">
+      Lead member: ${state.user?.name || '—'}
+    </div>
+    ${state.groupMembers.map((m, i) => `
+      <div class="member-row">
+        <input type="text" class="form-input" placeholder="Member name" value="${m.name}" oninput="state.groupMembers[${i}].name=this.value" style="flex:2" />
+        <input type="email" class="form-input" placeholder="Email (optional)" value="${m.email}" oninput="state.groupMembers[${i}].email=this.value" style="flex:2" />
+        <button class="remove-member-btn" onclick="removeGroupMember(${i})">✕</button>
+      </div>
+    `).join('')}
+  `;
+}
+
+async function submitCheckin() {
+  if (!state.user) { openLoginModal(); return; }
+  const venueId = state.checkinVenueId;
+  if (!venueId) return;
+
+  try {
+    let result;
+    if (state.checkinMode === 'solo') {
+      result = await apiFetch('/queue/checkin', {
+        method: 'POST',
+        body: JSON.stringify({ venueId, userId: state.user.id })
+      });
+    } else {
+      const members = state.groupMembers.filter(m => m.name.trim());
+      result = await apiFetch('/queue/checkin-group', {
+        method: 'POST',
+        body: JSON.stringify({ venueId, leadUserId: state.user.id, members })
+      });
+    }
+
+    closeModal('checkin-modal');
+    showToast('⚡ You\'re in!', `You are #${result.entry.position} in line. We'll notify you when it's your turn!`, 'success');
+    addNotification('🎫 Checked In', `Position #${result.entry.position} at ${state.venues.find(v=>v.id===venueId)?.name}`, 'success');
+
+    // Rejoin venue socket room
+    if (state.socket) state.socket.emit('join_venue', { venueId });
+
+    navigateTo('my-queue');
+    loadMyQueue();
+  } catch {}
+}
+
+async function leaveQueue(entryId, venueId) {
+  if (!confirm('Leave this queue? You will lose your spot.')) return;
+  await apiFetch(`/queue/${entryId}`, { method: 'DELETE' });
+  showToast('Left Queue', 'You have left the queue.', 'info');
+  loadMyQueue();
+  if (venueId) loadVenueDetail(venueId);
+}
+
+/* ═══════════════════════════════════════════════
+   MY QUEUE
+═══════════════════════════════════════════════ */
+async function loadMyQueue() {
+  if (!state.user) {
+    document.getElementById('my-queue-list').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">🔐</div>
+        <div class="empty-state-title">Sign in to see your queue</div>
+        <div style="margin-top:16px"><button class="btn btn-primary" onclick="openLoginModal()">Sign In</button></div>
+      </div>
+    `;
+    return;
+  }
+
+  const entries = await apiFetch(`/users/${state.user.id}/queue`);
+  state.myQueueEntries = entries;
+
+  const container = document.getElementById('my-queue-list');
+  if (!entries.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">🎫</div>
+        <div class="empty-state-title">No active queues</div>
+        <div class="empty-state-sub">Browse venues and check in to get started</div>
+        <div style="margin-top:16px"><button class="btn btn-primary" onclick="navigateTo('venues')">Browse Venues</button></div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = entries.map(e => {
+    const isCalled = e.status === 'called';
+    const pushbackPct = e.pushbacks / e.maxPushbacks * 100;
+    return `
+      <div class="position-card ${isCalled ? 'called' : ''}" style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <div class="position-label">${isCalled ? '⚡ YOUR TURN!' : 'Your Position'}</div>
+            <div class="position-number">#${e.position || '?'}</div>
+            <div class="position-venue">${e.venueName || 'Venue'}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:12px;opacity:0.75;margin-bottom:4px">${e.type === 'group' ? '👥 Group' : '👤 Solo'}</div>
+            <div style="font-size:12px;opacity:0.75">Checked in ${formatTime(e.checkInTime)}</div>
+          </div>
+        </div>
+        <div class="position-status">
+          ${isCalled ? `⚡ Head to the venue within ${e.windowMinutes} min!` : `⏳ Waiting — ${e.position > 1 ? `${e.position - 1} ahead of you` : 'You\'re next!'}`}
+        </div>
+        ${e.pushbacks > 0 ? `
+          <div class="pushback-meter" style="margin-top:14px">
+            <div class="pushback-meter-label">
+              <span>Pushbacks used</span>
+              <span>${e.pushbacks}/${e.maxPushbacks}</span>
+            </div>
+            <div class="pushback-bar">
+              <div class="pushback-fill ${pushbackPct > 70 ? 'danger-fill' : pushbackPct > 40 ? 'warning-fill' : ''}" style="width:${pushbackPct}%"></div>
+            </div>
+          </div>
+        ` : ''}
+        <div style="display:flex;gap:8px;margin-top:14px">
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.15);color:white;flex:1" onclick="navigateTo('venue-detail',{venueId:'${e.venueId}'})">View Venue</button>
+          <button class="btn btn-sm btn-danger" style="flex:1" onclick="leaveQueue('${e.id}','${e.venueId}')">Leave Queue</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   BUSINESS DASHBOARD
+═══════════════════════════════════════════════ */
+function renderBizDashboard() {
+  if (!state.user || state.user.role !== 'business') {
+    document.getElementById('biz-login-prompt').style.display = '';
+    document.getElementById('biz-dashboard-content').style.display = 'none';
+    return;
+  }
+  document.getElementById('biz-login-prompt').style.display = 'none';
+  document.getElementById('biz-dashboard-content').style.display = '';
+
+  const myVenues = state.venues.filter(v => v.ownerId === state.user.id);
+
+  if (!myVenues.length) {
+    document.getElementById('biz-venue-selector').innerHTML = `
+      <div class="card"><div class="card-body" style="text-align:center;padding:32px">
+        <div style="font-size:32px;margin-bottom:12px">🏢</div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:8px">No venues yet</div>
+        <div style="font-size:13px;color:var(--grey-500);margin-bottom:16px">Create your first venue to start managing queues.</div>
+        <button class="btn btn-primary" onclick="openCreateVenueModal()">+ Create Venue</button>
+      </div></div>
+    `;
+    document.getElementById('biz-queue-panel').innerHTML = '';
+    return;
+  }
+
+  if (!state.bizSelectedVenueId || !myVenues.find(v => v.id === state.bizSelectedVenueId)) {
+    state.bizSelectedVenueId = myVenues[0].id;
+  }
+
+  document.getElementById('biz-venue-selector').innerHTML = `
+    <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:8px">
+      ${myVenues.map(v => `
+        <button class="btn btn-sm ${state.bizSelectedVenueId === v.id ? 'btn-primary' : 'btn-secondary'}" 
+          onclick="selectBizVenue('${v.id}')" style="white-space:nowrap">
+          ${venueTypeIcon(v.type)} ${v.name}
+        </button>
+      `).join('')}
+    </div>
+  `;
+
+  const venue = state.venues.find(v => v.id === state.bizSelectedVenueId);
+  if (venue) renderBizQueuePanel(venue);
+
+  // Join socket room for updates
+  if (state.socket) state.socket.emit('join_venue', { venueId: state.bizSelectedVenueId });
+}
+
+function selectBizVenue(venueId) {
+  if (state.bizSelectedVenueId && state.socket) state.socket.emit('leave_venue', { venueId: state.bizSelectedVenueId });
+  state.bizSelectedVenueId = venueId;
+  if (state.socket) state.socket.emit('join_venue', { venueId });
+  renderBizDashboard();
+}
+
+function renderBizQueuePanel(venue) {
+  const panel = document.getElementById('biz-queue-panel');
+  if (!panel) return;
+
+  const activeQueue = (venue.queue || []).filter(e => ['waiting','called'].includes(e.status));
+  const totalToday = (venue.queue || []).length;
+
+  panel.innerHTML = `
+    <div class="stats-row" style="margin-bottom:20px">
+      <div class="stat-card">
+        <div class="stat-card-value">${activeQueue.length}</div>
+        <div class="stat-card-label">Active</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-value">${totalToday}</div>
+        <div class="stat-card-label">Today</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-value">${venue.capacity}</div>
+        <div class="stat-card-label">Capacity</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-body" style="display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <div style="font-weight:700;font-size:15px">${venue.name}</div>
+          <div style="font-size:13px;color:var(--grey-500);margin-top:2px">
+            Status: <span class="${venue.isOpen ? 'open-label' : 'closed-label'}">${venue.isOpen ? 'OPEN' : 'CLOSED'}</span>
+          </div>
+        </div>
+        <button class="btn btn-sm ${venue.isOpen ? 'btn-danger' : 'btn-success'}" onclick="toggleVenueStatus('${venue.id}', ${!venue.isOpen})">
+          ${venue.isOpen ? '🔒 Close' : '🟢 Open'}
+        </button>
+      </div>
+    </div>
+
+    ${activeQueue.length > 0 ? `
+      <div class="section-header">
+        <div class="section-title">Queue</div>
+        <button class="btn btn-sm btn-primary" onclick="callNextInQueue('${venue.id}')">Call Next ⚡</button>
+      </div>
+      <div class="queue-list">
+        ${activeQueue.map((e, idx) => `
+          <div class="queue-item ${e.status}">
+            <div class="queue-pos ${e.status}">${idx+1}</div>
+            <div class="queue-info">
+              <div class="queue-name">${e.type === 'group' ? '👥 ' : ''}${e.members?.[0]?.name || 'Guest'}
+                ${e.type === 'group' ? `<span class="queue-badge badge-group" style="margin-left:6px">+${(e.members?.length||1)-1}</span>` : ''}
+              </div>
+              <div class="queue-meta">${e.type === 'group' ? `Group · ${e.members?.length} members` : 'Solo'} · ${formatTime(e.checkInTime)}
+                ${e.pushbacks > 0 ? `· <span style="color:var(--warning)">⚠ ${e.pushbacks} pushback${e.pushbacks>1?'s':''}</span>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+              <span class="queue-badge badge-${e.status}">${e.status}</span>
+              <div style="display:flex;gap:4px">
+                ${e.status === 'called' ? `<button class="btn btn-sm btn-success" style="padding:4px 8px;font-size:11px" onclick="markArrived('${e.id}')">✓ Arrived</button>` : ''}
+                <button class="btn btn-sm btn-danger" style="padding:4px 8px;font-size:11px" onclick="markNoShow('${e.id}')">✗</button>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    ` : `
+      <div class="empty-state">
+        <div class="empty-state-icon">✅</div>
+        <div class="empty-state-title">Queue is empty</div>
+        <div class="empty-state-sub">${venue.isOpen ? 'Waiting for check-ins...' : 'Open the venue to start accepting check-ins.'}</div>
+      </div>
+    `}
+  `;
+}
+
+async function toggleVenueStatus(venueId, isOpen) {
+  await apiFetch(`/venues/${venueId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ isOpen })
+  });
+  showToast(isOpen ? '🟢 Venue Opened' : '🔒 Venue Closed', isOpen ? 'Queue is now active!' : 'Queue has been paused.', 'success');
+}
+
+async function callNextInQueue(venueId) {
+  if (state.socket) state.socket.emit('call_next', { venueId });
+  showToast('⚡ Calling next person', 'The next person in queue has been notified.', 'success');
+}
+
+async function markArrived(entryId) {
+  await apiFetch(`/queue/${entryId}/arrived`, { method: 'POST' });
+  showToast('✅ Checked In', 'Guest has been admitted.', 'success');
+}
+
+async function markNoShow(entryId) {
+  await apiFetch(`/queue/${entryId}/noshow`, { method: 'POST' });
+  showToast('⚠ No-show', 'Guest has been pushed back or removed.', 'warning');
+}
+
+async function createVenue() {
+  if (!state.user) return;
+  const name     = document.getElementById('cv-name').value.trim();
+  const type     = document.getElementById('cv-type').value;
+  const address  = document.getElementById('cv-address').value.trim();
+  const desc     = document.getElementById('cv-desc').value.trim();
+  const capacity = parseInt(document.getElementById('cv-capacity').value) || 100;
+  const window_  = parseInt(document.getElementById('cv-window').value) || 10;
+
+  if (!name) { showToast('Missing Info', 'Please enter a venue name.', 'danger'); return; }
+
+  const venue = await apiFetch('/venues', {
+    method: 'POST',
+    body: JSON.stringify({ name, type, address, description: desc, capacity, ownerId: state.user.id, windowMinutes: window_ })
+  });
+
+  state.venues.push(venue);
+  closeModal('create-venue-modal');
+  showToast('✅ Venue Created', `${name} is ready!`, 'success');
+  state.bizSelectedVenueId = venue.id;
+  renderBizDashboard();
+}
+
+function openCreateVenueModal() {
+  if (!state.user || state.user.role !== 'business') { openLoginModal('business'); return; }
+  openModal('create-venue-modal');
+}
+
+/* ═══════════════════════════════════════════════
+   PROFILE
+═══════════════════════════════════════════════ */
+function renderProfile() {
+  const container = document.getElementById('profile-content');
+  if (!state.user) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">👤</div>
+        <div class="empty-state-title">Not signed in</div>
+        <div style="margin-top:16px"><button class="btn btn-primary" onclick="openLoginModal()">Sign In</button></div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-body" style="text-align:center;padding:32px">
+        <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--sky-400),var(--sky-600));color:white;font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 14px">
+          ${state.user.name.charAt(0).toUpperCase()}
+        </div>
+        <div style="font-family:var(--font-display);font-size:22px;font-weight:700">${state.user.name}</div>
+        <div style="font-size:14px;color:var(--grey-400);margin-top:4px">${state.user.email}</div>
+        <div style="margin-top:10px"><span class="tag tag-sky">${state.user.role === 'business' ? '🏢 Business' : '👤 Customer'}</span></div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-body">
+        <div class="info-row"><span class="info-row-label">User ID</span><span class="info-row-value" style="font-size:12px;color:var(--grey-400)">${state.user.id.slice(0,8)}...</span></div>
+        <div class="info-row"><span class="info-row-label">Active queues</span><span class="info-row-value">${state.myQueueEntries.length}</span></div>
+        <div class="info-row"><span class="info-row-label">Account type</span><span class="info-row-value">${state.user.role}</span></div>
+      </div>
+    </div>
+    <button class="btn btn-secondary btn-full" onclick="logout()">Sign Out</button>
+  `;
+}
+
+/* ═══════════════════════════════════════════════
+   NOTIFICATIONS
+═══════════════════════════════════════════════ */
+function addNotification(title, msg, type = 'info') {
+  state.notifications.unshift({ title, msg, type, time: new Date() });
+  const badge = document.getElementById('notif-badge');
+  badge.style.display = 'flex';
+  badge.textContent = Math.min(state.notifications.length, 9);
+}
+
+function showNotifs() {
+  const list = document.getElementById('notif-list');
+  if (!state.notifications.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔔</div><div class="empty-state-title">No notifications</div></div>';
+  } else {
+    list.innerHTML = state.notifications.map(n => `
+      <div style="padding:12px 0;border-bottom:1px solid var(--sky-100)">
+        <div style="font-weight:700;font-size:14px">${n.title}</div>
+        <div style="font-size:13px;color:var(--grey-500);margin-top:3px">${n.msg}</div>
+        <div style="font-size:11px;color:var(--grey-300);margin-top:4px">${formatTime(n.time.toISOString())}</div>
+      </div>
+    `).join('');
+  }
+  document.getElementById('notif-badge').style.display = 'none';
+  openModal('notif-panel');
+}
+
+/* ═══════════════════════════════════════════════
+   MODALS
+═══════════════════════════════════════════════ */
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+});
+
+/* ═══════════════════════════════════════════════
+   TOASTS
+═══════════════════════════════════════════════ */
+function showToast(title, msg, type = 'info') {
+  const icons = { info:'💡', success:'✅', warning:'⚡', danger:'❌' };
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `
+    <div class="toast-icon">${icons[type] || '💡'}</div>
+    <div class="toast-body">
+      <div class="toast-title">${title}</div>
+      <div class="toast-msg">${msg}</div>
+    </div>
+  `;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.transition = '0.3s ease';
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(-8px)';
+    setTimeout(() => toast.remove(), 300);
+  }, 4000);
+}
+
+/* ═══════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════ */
+function formatTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const now = new Date();
+  const diff = (now - d) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  return d.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+}
+
+/* ═══════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════ */
+async function init() {
+  initSocket();
+  await loadVenues();
+  renderHomeVenuesPreview();
+}
+
+init();
+</script>
+</body>
+</html>
